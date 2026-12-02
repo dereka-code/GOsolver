@@ -4,7 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Goal
 
-Build a 9x9 Go solver that **beats a random player** (computational economics class project), and let the user play against it through a front end. Strength comes from layering scoring on top of the rules engine. Done so far: the "aggressive" reward function and a greedy agent, which won 79/80 games against random. Still to come: influence/liberty evaluation and Monte Carlo search. The yardstick for every change is win rate against random play over many games.
+Build a 9x9 Go solver that **beats a random player** (computational economics class project), and let the user play against it through a front end. Strength comes from layering scoring on top of the rules engine. Done so far:
+- The "aggressive" and "passive" reward strategies, and a greedy agent that won 79/80 games against random.
+- Monte Carlo Tree Search (`mcts.py`): pure, or guided by a reward strategy.
+- A tournament runner (`tournament.py`) that can also play outside GTP engines such as KataGo or GNU Go.
+
+Still to come: influence/liberty evaluation and smarter playouts. The yardstick for every change is win rate in `tournament.py` matches, against random, against the greedy agent, and against weakened outside engines.
 
 ## Setup
 
@@ -12,6 +17,9 @@ Build a 9x9 Go solver that **beats a random player** (computational economics cl
   - `go_engine.py`: the rules.
   - `reward.py` + `strategies.py`: move scoring and its weights config.
   - `agent.py`: the greedy `choose_move`.
+  - `mcts.py`: MCTS agent (`mcts_decide`).
+  - `gtp.py`: GTP client (drives outside engines) and server (makes our bot a GTP engine).
+  - `tournament.py`: automated matches and round robins with win rates, confidence intervals and Elo.
   - `session.py`: one human-vs-agent game.
   - `play.py`: terminal front end.
   - `server.py` + `web/index.html`: browser front end.
@@ -28,8 +36,15 @@ Build a 9x9 Go solver that **beats a random player** (computational economics cl
 .venv/bin/pytest tests/test_reward.py -k capture  # a single test or group
 
 python3 play.py [--color W] [--strategy aggressive] [--seed 1]   # play the agent in the terminal
-python3 server.py [--port 8000]                                  # play in the browser at http://localhost:8000
+python3 play.py --mcts 400 [--pure]                              # play the MCTS agent (guided by --strategy unless --pure)
+python3 server.py [--port 8000] [--mcts 400]                     # play in the browser at http://localhost:8000
+
+python3 tournament.py greedy mcts:400:aggressive --games 20      # one match
+python3 tournament.py random greedy mcts:200 --games 10 --sgf games --csv results.csv   # round robin
+python3 gtp.py --agent mcts --playouts 400                       # our bot as a GTP engine (for Sabaki, GoGui, KataGo match tools)
 ```
+
+MCTS is slow in pure Python: about 160 playouts/sec, so `mcts:400` takes about 2.5 s per move and a game against it takes 2-4 minutes. Keep test playout counts small.
 
 `play.py` takes `row col`, `pass`, `hint` or `quit` and can be smoke-tested by piping input: `printf '4 4\nquit\n' | python3 play.py --seed 1`. To test the server, start it in the background on a spare port, `curl` the API, then `pkill -f "server.py --port <port>"`.
 
@@ -44,7 +59,7 @@ exec('\n'.join(code[0:3] + [code[4]]))
 "
 ```
 
-`code[i]` indexes **code cells only**: `0` import modules, `1` notebook rule tests, `2` random playouts (~190 games/sec), `3` interactive hand play (calls `input()`; never run it headlessly), `4` reward breakdown demo, `5`–`6` Phase 2/3 stubs. Update this list when adding code cells.
+`code[i]` indexes **code cells only**: `0` import modules, `1` notebook rule tests, `2` random playouts (~190 games/sec), `3` interactive hand play (calls `input()`; never run it headlessly), `4` reward breakdown demo, `5` Phase 2 notes stub, `6` MCTS pure vs guided demo (~10 s). Update this list when adding code cells.
 
 ## What's in the notebook
 
@@ -58,7 +73,8 @@ exec('\n'.join(code[0:3] + [code[4]]))
 | 10 | code | `random_playout` + 200 random games: the random baseline and a speed check |
 | 11 | code | Interactive hand play |
 | 12–13 | markdown + code | Reward function summary + breakdown for three example moves |
-| 14–15 | code | "Phase 2: Solver" (notes only) and "Phase 3: Monte Carlo" stubs |
+| 14 | code | "Phase 2: Solver" (notes only) |
+| 15–16 | markdown + code | Phase 3: MCTS explanation, tournament command, and a pure-vs-guided demo on a capture position |
 
 ## How it works
 
@@ -87,8 +103,42 @@ exec('\n'.join(code[0:3] + [code[4]]))
 - `decide(...)` returns a `Decision(move, reward, why)`. It passes only if the opponent just passed and `color` is ahead on `score()` (which ends the game as a win), or if no candidates remain. Otherwise it plays the top-ranked move. `choose_move(...)` is just `decide(...).move`.
 - `play(game, move)` applies `(row, col)` or `"pass"` for the current player.
 
+### MCTS (`mcts.py`)
+- `mcts_decide(game, color, playouts=400, time_limit=None, rng=None, prior=None)` returns a `Decision` (move + `why`). It uses the same pass rule as the greedy agent.
+- `search(...)` returns the root `Node`. `top_moves(root, n)` gives `(move, visits, win_rate)` for debugging.
+- Plain UCT: select by UCB (`EXPLORATION = 1.4`), expand one move, play a random game to the end (`random_playout` never fills its own eyes and is capped at 200 moves), back up the winner. The final move is the most-visited child.
+- Tree moves are empty, non-own-eye points; legality is checked only on expansion. Pass is offered when nothing else is left, or right after the opponent passed.
+- `prior="<strategy>"` turns on guidance from the reward function:
+  - Each new node scores its moves with `compute_reward` and rescales them to 0..1.
+  - **Progressive bias:** UCB gets `PRIOR_WEIGHT * prior / (1 + visits)`.
+  - **Progressive widening:** a node with N visits holds at most `1 + WIDENING * sqrt(N)` children, expanded best-first.
+- Findings: pure MCTS at 200 playouts lost 0/4 to greedy. It needs about 1000 playouts to find a 27-stone capture that guided MCTS finds in 100 (see `tests/test_mcts.py`).
+
+### GTP and tournaments (`gtp.py`, `tournament.py`)
+- GTP coordinates: letters without "I", rows numbered from the bottom. `to_gtp((4, 4), 9) == "E5"`, `(0, 0) == "A9"`.
+- `GTPClient(command)` runs an engine subprocess. `send()` returns the answer or raises `GTPError`.
+- `serve(choose)` runs our bot as a GTP engine on stdin/stdout. Its game uses positional superko.
+- Player specs for `tournament.py`:
+  - `random`
+  - `greedy[:strategy]`
+  - `mcts[:N]` or `mcts:Ns`
+  - `mcts:N:strategy` (guided)
+  - `gtp:<command>`
+  - An optional `label=` prefix names the player.
+- Colors alternate every game.
+- With an outside engine in the game:
+  - Our side uses superko.
+  - KataGo is sent `kata-set-rules chinese`.
+  - The result comes from the engine's `final_score`, which removes dead stones properly.
+  - An illegal move loses the game. A move the engine rejects voids the game.
+- Output:
+  - Per-game lines.
+  - A summary with Wilson 95% CI and an Elo difference (win rate capped to 1–99%).
+  - Average seconds per move.
+  - Optional `--sgf DIR` and `--csv FILE`.
+
 ### Front ends (`session.py`, `play.py`, `server.py`, `web/index.html`)
-- `GameSession(human_color, strategy, seed)` owns one `GoGame`.
+- `GameSession(human_color, strategy, seed, mcts_playouts=0, mcts_guided=True)` owns one `GoGame`. `mcts_playouts > 0` switches the agent to MCTS. In that case the state's `agent_move.breakdown` is empty and `why` holds the MCTS stats.
   - `human_move(move)` applies the human's move, then the agent's reply. It returns False and sets `.message` for an illegal move, a move out of turn, or a move after the game is over.
   - The agent opens if the human plays White.
   - `hints()` gives the agent's top 3 moves for the human.
@@ -114,6 +164,14 @@ exec('\n'.join(code[0:3] + [code[4]]))
 - `tests/test_agent.py` covers the agent and `GameSession`, including a seeded 6-game "beats random" check (needs at least 5 wins).
 - `tests/test_reward.py` has a `raw(game, move, rule, color=BLACK, **params)` helper that runs a single rule at weight 1, to check raw values in isolation.
 
+## Strategies
+
+`strategies.py` also has **"passive"**, written by the user. It is the same as aggressive except `capture` 50 and `two_eyes` 100. The user's ideas for new rules are listed as comments in `reward.py`:
+- reward own liberties
+- reduce opponent liberties
+- penalize (or maybe reward) self-atari
+- reward putting the opponent in atari
+
 ## "Aggressive" strategy (decisions settled with the user)
 
 | Rule | Raw value | Weight |
@@ -132,6 +190,11 @@ exec('\n'.join(code[0:3] + [code[4]]))
 
 ## Next steps
 
-1. Use the reward or an influence measure inside Monte Carlo playouts (Phase 3), and compare the result against the greedy agent, not just against random.
-2. Use board symmetry (cell 3 notes) to cut the search.
-3. Add more strategies to `strategies.py`. They show up automatically in the web page's strategy dropdown and in `play.py --strategy`.
+1. Run longer matches (20+ games per pairing) between greedy, pure MCTS and guided MCTS at a few playout counts, and record them with `--csv`.
+2. Benchmark against outside engines, weakened so the results carry information:
+   - GNU Go: `brew install gnu-go`, then `gtp:gnugo --mode gtp --level 1`.
+   - KataGo: `brew install katago`, plus a network from katagotraining.org. Use `gtp:katago gtp -model <net> -config <cfg> -override-config maxVisits=1`, or a small human-like net.
+   - Full-strength KataGo or Leela Zero will win 100%, which tells you nothing.
+3. Smarter playouts, e.g. capture or escape-atari first, or sample from the reward function, and tune `PRIOR_WEIGHT` and `WIDENING`.
+4. Use board symmetry (cell 3 notes) to cut the search.
+5. Add more strategies to `strategies.py`. They show up automatically in the web page's strategy dropdown, in `play.py --strategy` and in `mcts:N:<strategy>`.

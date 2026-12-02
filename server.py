@@ -3,6 +3,7 @@
 #
 #   python3 server.py            # then open http://localhost:8000
 #   python3 server.py --port 8080
+#   python3 server.py --mcts 400     # play the MCTS agent instead of greedy
 #
 # Standard library only. One game at a time, kept in memory.
 #
@@ -24,6 +25,7 @@ from strategies import STRATEGIES
 
 INDEX = Path(__file__).parent / "web" / "index.html"
 
+MCTS_PLAYOUTS = 0          # set by --mcts; 0 = greedy agent
 session = GameSession()
 lock = threading.Lock()
 
@@ -60,7 +62,8 @@ class Handler(BaseHTTPRequestHandler):
         with lock:
             if self.path == "/api/new":
                 try:
-                    session = GameSession(data.get("color", "B"), data.get("strategy", "aggressive"))
+                    session = GameSession(data.get("color", "B"), data.get("strategy", "aggressive"),
+                                          mcts_playouts=MCTS_PLAYOUTS)
                 except ValueError as err:
                     return self.send_json(400, {"error": str(err)})
             elif self.path == "/api/move":
@@ -94,7 +97,13 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description="Play Go against the agent in your browser.")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--mcts", type=int, default=0, metavar="N",
+                        help="use the MCTS agent with N playouts per move (0 = greedy)")
     args = parser.parse_args()
+
+    global MCTS_PLAYOUTS, session
+    MCTS_PLAYOUTS = args.mcts
+    session = GameSession(mcts_playouts=MCTS_PLAYOUTS)
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print(f"Go server running: open http://localhost:{args.port}  (Ctrl+C to stop)")

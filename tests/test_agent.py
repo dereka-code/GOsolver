@@ -128,3 +128,9 @@ def test_bad_session_settings_raise():
         GameSession("X")
     with pytest.raises(ValueError):
         GameSession(BLACK, strategy="nope")
+
+
+def test_session_can_use_mcts():
+    s = GameSession(BLACK, seed=0, mcts_playouts=30)
+    assert s.human_move((4, 4))
+    assert s.state()["agent_move"]["why"].startswith("MCTS")

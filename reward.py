@@ -57,6 +57,18 @@ def rule(name, on_pass=False):
     return register
 
 
+#---------------------------------------------------------
+#Suggestions for new rules
+#---------------------------------------------------------
+#1. There should be a rule that rewards moves that increase the number of liberties of the player's own groups.
+#2. There should be a rule that rewards moves that reduce the number of liberties of the opponent's groups.
+#3. There should be a rule that penalizes moves that create "atari" situations for the player's own groups (i.e., putting them in danger of being captured).
+#3.5 think about the possiblity of making rule 3 a positive reward
+#4. There should be a rule that rewards moves that create "atari" situations for the opponent's groups (i.e., putting them in danger of being captured).
+
+#Possible problems with two_eyes rule is that it multiple moves that create this. Also it may not
+# take into account that the eyes are not safe if it isn't connected eyes.
+
 # ---------------------------------------------------------
 # Rules for the "aggressive" strategy
 # ---------------------------------------------------------

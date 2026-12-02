@@ -4,6 +4,8 @@
 #   python3 play.py                 # you are Black
 #   python3 play.py --color W       # you are White (agent opens)
 #   python3 play.py --strategy aggressive --seed 1
+#   python3 play.py --mcts 400      # play the MCTS agent (guided by --strategy)
+#   python3 play.py --mcts 400 --pure   # pure MCTS, no reward function
 #
 # Commands: "row col" (e.g. 4 4), pass, hint, quit
 # =========================================================
@@ -73,10 +75,14 @@ def main():
     parser.add_argument("--color", choices=["B", "W"], default="B", help="your color (default B)")
     parser.add_argument("--strategy", choices=sorted(STRATEGIES), default="aggressive")
     parser.add_argument("--seed", type=int, default=None, help="make the agent's tie-breaks repeatable")
+    parser.add_argument("--mcts", type=int, default=0, metavar="N",
+                        help="use the MCTS agent with N playouts per move (0 = greedy agent)")
+    parser.add_argument("--pure", action="store_true", help="with --mcts: don't use the reward function")
     args = parser.parse_args()
 
-    session = GameSession(args.color, args.strategy, args.seed)
-    print(f" You are {NAMES[session.human]}. Agent strategy: {session.strategy}.")
+    session = GameSession(args.color, args.strategy, args.seed, args.mcts, not args.pure)
+    kind = f"MCTS {args.mcts} playouts" + (" (pure)" if args.pure else "") if args.mcts else "greedy"
+    print(f" You are {NAMES[session.human]}. Agent: {kind}, strategy {session.strategy}.")
     print(" Enter 'row col' (e.g. 4 4), 'pass', 'hint', or 'quit'.")
 
     while True:
