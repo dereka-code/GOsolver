@@ -11,6 +11,7 @@ import random
 from dataclasses import dataclass
 
 from go_engine import other_color
+from ownership import score_with_dead_removed
 from reward import RewardResult, compute_reward
 
 
@@ -43,8 +44,11 @@ def rank_moves(game, color, strategy="aggressive", rng=None):
     return scored
 
 
-def leading(game, color):
-    score = game.score()
+def leading(game, color, rng=None):
+    """Am I ahead? Scores the board after removing stones that are
+    clearly dead (see ownership.py); a plain game.score() would count a
+    hopeless stone inside the opponent's territory as my point."""
+    score = score_with_dead_removed(game, rng=rng)
     return score[color] > score[other_color(color)]
 
 
@@ -57,7 +61,7 @@ def decide(game, color, strategy="aggressive", rng=None):
     Otherwise play the highest-reward candidate.
     """
     last = game.move_history[-1] if game.move_history else None
-    if last == (other_color(color), "pass") and leading(game, color):
+    if last == (other_color(color), "pass") and leading(game, color, rng):
         return Decision("pass", why="opponent passed and I'm ahead")
 
     ranked = rank_moves(game, color, strategy, rng)

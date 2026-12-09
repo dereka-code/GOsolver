@@ -12,6 +12,7 @@
 from dataclasses import dataclass, field
 
 from go_engine import GoGame, MoveResult, other_color
+from go_helpers import gives_two_eyes, is_lone_stone, points_where_captured
 from strategies import STRATEGIES
 
 
@@ -76,7 +77,12 @@ def rule(name, on_pass=False):
 @rule("center")
 def center_bonus(ctx, params):
     """1.0 at the center point, shrinking linearly to 0.0 in the corners
-    (Manhattan distance)."""
+    (Manhattan distance).
+    Optional setting "until_move": N -> the pull to the center only
+    matters in the opening, so after N moves the rule returns 0."""
+    until = params.get("until_move")
+    if until is not None and len(ctx.before.move_history) >= until:
+        return 0.0
     row, col = ctx.point
     mid = (ctx.before.size - 1) / 2
     max_distance = 2 * mid
@@ -127,6 +133,101 @@ def edge_move(ctx, params):
     if edges == 2 and not params.get("include_corners", False):
         return 0.0
     return 1.0 if edges else 0.0
+
+
+# ---------------------------------------------------------
+# Rules for the "tactical" strategy (round 1)
+# They look at liberties after the move, so the agent can tell
+# a stone that will survive from one that is about to be captured.
+# ---------------------------------------------------------
+
+def _new_group(ctx):
+    """(stones, liberties) of the group the new stone belongs to, after the move."""
+    return ctx.after.get_group_and_liberties(*ctx.point)
+
+
+def _touching_enemy_groups(ctx):
+    """Enemy groups next to the new stone after the move, each listed once,
+    as (stones, liberties) pairs."""
+    enemy = other_color(ctx.color)
+    groups, seen = [], set()
+    for r, c in ctx.after.neighbors[ctx.point]:
+        if ctx.after.board[r][c] == enemy and (r, c) not in seen:
+            stones, libs = ctx.after.get_group_and_liberties(r, c)
+            seen |= stones
+            groups.append((stones, libs))
+    return groups
+
+
+@rule("self_atari")
+def self_atari(ctx, params):
+    """1.0 if the move leaves its own group with a single liberty and
+    captured nothing: the opponent can capture it on the very next turn.
+    (A move that captures is allowed to end up in atari: that's how
+    you take a ko or win a capturing race.)"""
+    if ctx.result.captured:
+        return 0.0
+    _, libs = _new_group(ctx)
+    return 1.0 if len(libs) == 1 else 0.0
+
+
+@rule("losing_fight")
+def losing_fight(ctx, params):
+    """1.0 if the move starts a fight it will lose. Two cases:
+
+    1. Losing a liberty race: the move captured nothing, the new group
+       has 2 liberties or fewer, and it has fewer liberties than every
+       enemy group it touches. The enemy can keep taking liberties and
+       will capture first.
+    2. Re-entering lost ground: my stones were already captured on this
+       point earlier in the game, and 3 or more of its 4 sides are enemy
+       stones or the board edge. Playing here again usually just feeds
+       the opponent another prisoner."""
+    if not ctx.result.captured:
+        _, libs = _new_group(ctx)
+        enemies = _touching_enemy_groups(ctx)
+        if len(libs) <= 2 and enemies and all(len(libs) < len(e_libs) for _, e_libs in enemies):
+            return 1.0
+
+    enemy = other_color(ctx.color)
+    sides = ctx.after.neighbors[ctx.point]
+    closed = (4 - len(sides)) + sum(1 for r, c in sides if ctx.after.board[r][c] == enemy)
+    if closed >= 3 and ctx.point in points_where_captured(ctx.before)[ctx.color]:
+        return 1.0
+    return 0.0
+
+
+@rule("block_eye")
+def block_eye(ctx, params):
+    """1.0 if the OPPONENT could have played this point to give one of
+    its groups two eyes. Taking that point first keeps their group
+    killable (the "vital point")."""
+    return 1.0 if gives_two_eyes(ctx.before, ctx.point, other_color(ctx.color)) else 0.0
+
+
+@rule("lone_stone")
+def lone_stone(ctx, params):
+    """1.0 if no friendly stone is within 2 steps (Manhattan distance)
+    but at least 2 enemy stones are. Same definition as analyze_games.py."""
+    return 1.0 if is_lone_stone(ctx.before, ctx.point, ctx.color) else 0.0
+
+
+@rule("atari_enemy")
+def atari_enemy(ctx, params):
+    """Number of enemy groups this move leaves with exactly 1 liberty
+    (puts in atari). Each one is a threat the opponent must answer.
+    Only groups touching the new stone can lose a liberty, and those
+    all had 2+ liberties before (a group with 1 would have been captured)."""
+    return float(sum(1 for _, libs in _touching_enemy_groups(ctx) if len(libs) == 1))
+
+
+@rule("own_liberties")
+def own_liberties(ctx, params):
+    """Liberties of the new stone's group after the move, capped at
+    "cap" (default 4) so this stays a small tie-breaker toward healthy
+    shapes instead of rewarding huge groups."""
+    _, libs = _new_group(ctx)
+    return float(min(len(libs), params.get("cap", 4)))
 
 
 @rule("terminal", on_pass=True)

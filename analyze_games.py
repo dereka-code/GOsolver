@@ -31,7 +31,8 @@ import glob
 import re
 from collections import defaultdict
 
-from go_engine import BLACK, WHITE, EMPTY, GoGame, other_color
+from go_engine import BLACK, WHITE, GoGame, other_color
+from go_helpers import is_lone_stone, two_eye_points   # shared with reward.py
 
 CENTER = (4, 4)
 
@@ -53,34 +54,6 @@ def read_sgf(path):
         else:
             moves.append((color, "pass"))
     return info, moves
-
-
-def two_eye_points(game, color):
-    """Empty points where `color` could play to give one of its groups
-    two eyes when it doesn't have them yet."""
-    points = set()
-    for r in range(game.size):
-        for c in range(game.size):
-            if game.board[r][c] != EMPTY or game.is_eye(r, c, color):
-                continue
-            touching = [(nr, nc) for nr, nc in game.neighbors[(r, c)] if game.board[nr][nc] == color]
-            if not touching:
-                continue
-            if any(game.has_two_eyes(game.get_group(nr, nc)) for nr, nc in touching):
-                continue
-            trial = game.copy()
-            trial.current_player = color
-            if trial.play_move(r, c) and trial.has_two_eyes(trial.get_group(r, c)):
-                points.add((r, c))
-    return points
-
-
-def near(point, size, dist=2):
-    r0, c0 = point
-    for r in range(max(0, r0 - dist), min(size, r0 + dist + 1)):
-        for c in range(max(0, c0 - dist), min(size, c0 + dist + 1)):
-            if (r, c) != point and abs(r - r0) + abs(c - c0) <= dist:
-                yield r, c
 
 
 def analyze(moves, stats, names, examples=None, game_label="", events=None):
@@ -120,9 +93,7 @@ def analyze(moves, stats, names, examples=None, game_label="", events=None):
             s["eye denials missed"] += 1
             log(name, "eye denial missed", i, move)
 
-        friends = [p for p in near(move, game.size) if game.board[p[0]][p[1]] == color]
-        foes = [p for p in near(move, game.size) if game.board[p[0]][p[1]] == enemy]
-        if not friends and len(foes) >= 2:
+        if is_lone_stone(game, move, color):
             lone[i] = move
             s["lone stones"] += 1
             log(name, "lone stone", i, move)

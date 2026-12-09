@@ -36,13 +36,13 @@ import time
 
 from agent import Decision, leading
 from go_engine import EMPTY, other_color
+from playout import MAX_PLAYOUT_MOVES, random_playout   # noqa: F401 (re-exported)
 from reward import compute_reward
 
 EXPLORATION = 1.4          # the "C" in UCB. Higher = explore more.
 PRIOR_WEIGHT = 2.0         # how much the reward-function bonus counts
 WIDENING = 2.0             # with a prior: a position with N visits looks at
                            # only its top 1 + WIDENING*sqrt(N) moves
-MAX_PLAYOUT_MOVES = 200    # safety cap so a random game always ends
 
 
 class Node:
@@ -131,32 +131,6 @@ def apply(game, move):
         game.play_move(*move)
 
 
-def random_playout(game, rng, max_moves=MAX_PLAYOUT_MOVES):
-    """Play random moves (never filling your own eye) until two passes
-    or the move cap. Changes `game` in place; returns the winner."""
-    size = game.size
-    points = [(r, c) for r in range(size) for c in range(size)]
-    board = game.board
-    rand = rng.random
-    for _ in range(max_moves):
-        if game.game_over():
-            break
-        color = game.current_player
-        # Try points in random order without shuffling the whole list:
-        # pick a random remaining point, swap it to the end, repeat.
-        n = len(points)
-        while n:
-            i = int(rand() * n)
-            r, c = points[i]
-            n -= 1
-            points[i], points[n] = points[n], points[i]
-            if board[r][c] == EMPTY and not game.is_eye(r, c, color) and game.play_move(r, c):
-                break
-        else:
-            game.pass_turn()
-    return game.winner()
-
-
 def search(game, playouts=400, time_limit=None, rng=None, c=EXPLORATION, prior=None):
     """Run MCTS from `game` (left unchanged) for the player to move.
     Stops after `playouts` playouts, or after `time_limit` seconds if given.
@@ -209,7 +183,7 @@ def mcts_decide(game, color, playouts=400, time_limit=None, rng=None, c=EXPLORAT
     """Pick a move for `color` with MCTS. Same pass rule as the greedy
     agent: if the opponent just passed and I'm ahead, pass and win."""
     last = game.move_history[-1] if game.move_history else None
-    if last == (other_color(color), "pass") and leading(game, color):
+    if last == (other_color(color), "pass") and leading(game, color, rng):
         return Decision("pass", why="opponent passed and I'm ahead")
 
     if game.current_player != color:
