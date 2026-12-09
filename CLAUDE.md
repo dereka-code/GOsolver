@@ -156,6 +156,8 @@ exec('\n'.join(code[0:3] + [code[4]]))
   - The agent opens if the human plays White.
   - `hints()` gives the agent's top 3 moves for the human.
   - `state()` is a JSON-ready dict: board, turn, captures, last move, the agent's move with its reward breakdown, score and winner.
+  - **End of game:** `state()["final"]` is `ownership.final_count()`: dead stones estimated from 100 random playouts and removed, an owner grid, stones/territory/komi, and area totals (which decide `winner` and `score`). It also has the territory-scoring (Japanese) count for comparison. It is computed once per game and is `None` while the game is running; during the game `score` is the plain `game.score()`. The web page draws territory squares and fades dead stones in a "Final count" panel; `play.py` prints a map (`x`/`o` dead, `b`/`w` territory).
+  - `tournament.py` still decides our-vs-our games with plain `game.winner()` (no dead-stone removal).
 
   **Both front ends go through `GameSession`**, so put game-flow changes there, not in the UIs.
 - `server.py` uses only `http.server`, listens on 127.0.0.1, and keeps one global session behind a lock. Endpoints:

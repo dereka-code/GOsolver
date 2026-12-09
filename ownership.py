@@ -5,6 +5,8 @@
 #                                             ends up owning each point
 #   score_with_dead_removed(game)          -> like game.score(), but stones
 #                                             that are clearly dead are removed
+#   final_count(game)                      -> the full end-of-game count, the
+#                                             way players count a real game
 #
 # Why: game.score() counts every stone on the board as alive. A stone
 # sitting helpless inside the opponent's territory still counts as a
@@ -22,6 +24,7 @@ from go_engine import BLACK, EMPTY, WHITE, other_color
 from playout import random_playout
 
 DEAD_THRESHOLD = 0.8       # opponent owns the point in 80%+ of playouts -> dead
+FINAL_PLAYOUTS = 100       # more playouts for the final count than for a pass check
 
 
 def area_owners(game):
@@ -103,3 +106,68 @@ def score_with_dead_removed(game, playouts=30, rng=None, threshold=DEAD_THRESHOL
     for r, c in dead_stones(game, playouts, rng, threshold):
         cleaned.board[r][c] = EMPTY
     return cleaned.score()
+
+
+def final_count(game, playouts=FINAL_PLAYOUTS, rng=None, threshold=DEAD_THRESHOLD):
+    """Count a finished game the way players do: first take the dead
+    stones off the board, then count. Returns a JSON-ready dict:
+
+      dead         [[row, col], ...] stones judged dead (removed before counting)
+      owners       size x size grid: "B", "W" or None for every point,
+                   after the dead stones are removed
+      stones       {"B": n, "W": n} living stones on the board
+      territory    {"B": n, "W": n} empty points only that color surrounds
+                   (this includes the points where dead stones stood)
+      komi         points White gets for moving second
+
+    Area scoring (Chinese rules; what this program uses to pick the winner):
+      area_total   stones + territory (+ komi for White)
+      winner       "B" or "W"
+
+    Territory scoring (Japanese rules), shown for comparison:
+      prisoners    {"B": n, "W": n} stones captured during the game
+                   + the opponent's dead stones
+      territory_total   territory + prisoners (+ komi for White)
+      territory_winner  "B" or "W"
+    The two systems usually agree to within a point or two."""
+    dead = dead_stones(game, playouts, rng, threshold)
+    cleaned = game.copy()
+    for r, c in dead:
+        cleaned.board[r][c] = EMPTY
+    owners = area_owners(cleaned)
+
+    stones = {BLACK: 0, WHITE: 0}
+    territory = {BLACK: 0, WHITE: 0}
+    for r in range(game.size):
+        for c in range(game.size):
+            if cleaned.board[r][c] != EMPTY:
+                stones[cleaned.board[r][c]] += 1
+            elif owners[r][c] is not None:
+                territory[owners[r][c]] += 1
+
+    dead_of = {BLACK: 0, WHITE: 0}
+    for r, c in dead:
+        dead_of[game.board[r][c]] += 1
+    prisoners = {BLACK: game.captures[BLACK] + dead_of[WHITE],
+                 WHITE: game.captures[WHITE] + dead_of[BLACK]}
+
+    area_total = {BLACK: stones[BLACK] + territory[BLACK],
+                  WHITE: stones[WHITE] + territory[WHITE] + game.komi}
+    territory_total = {BLACK: territory[BLACK] + prisoners[BLACK],
+                       WHITE: territory[WHITE] + prisoners[WHITE] + game.komi}
+
+    def winner(totals):
+        return BLACK if totals[BLACK] > totals[WHITE] else WHITE
+
+    return {
+        "dead": sorted([r, c] for r, c in dead),
+        "owners": owners,
+        "stones": stones,
+        "territory": territory,
+        "komi": game.komi,
+        "area_total": area_total,
+        "winner": winner(area_total),
+        "prisoners": prisoners,
+        "territory_total": territory_total,
+        "territory_winner": winner(territory_total),
+    }

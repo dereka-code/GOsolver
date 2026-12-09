@@ -32,6 +32,7 @@ class GameSession:
         self.mcts_policy = mcts_policy
         self.rng = random.Random(seed)
         self.last_decision = None     # the agent's most recent Decision
+        self._final = None            # end-of-game count, worked out once
         self.message = ""
         self.agent_turn()             # agent opens if the human chose White
 
@@ -75,6 +76,16 @@ class GameSession:
         """The agent's top-n moves for the human's position, for a 'hint' button."""
         return rank_moves(self.game, self.human, self.strategy, self.rng)[:n]
 
+    def final_count(self):
+        """The end-of-game count with dead stones removed (see
+        ownership.final_count), or None while the game is still going."""
+        if not self.game.game_over():
+            return None
+        if self._final is None:
+            from ownership import final_count
+            self._final = final_count(self.game, rng=self.rng)
+        return self._final
+
     def state(self):
         """Everything a front end needs to draw the game, as plain JSON-ready data."""
         game = self.game
@@ -93,10 +104,16 @@ class GameSession:
             "agent_move": None,
             "message": self.message,
             "game_over": game.game_over(),
+            # During the game: a plain count of what is on the board now.
+            # After it: the real count, dead stones removed (see "final").
             "score": game.score(),
-            "winner": game.winner() if game.game_over() else None,
+            "winner": None,
+            "final": self.final_count(),
             "move_number": len(game.move_history),
         }
+        if state["final"]:
+            state["score"] = state["final"]["area_total"]
+            state["winner"] = state["final"]["winner"]
         if decision:
             state["agent_move"] = {
                 "move": decision.move,

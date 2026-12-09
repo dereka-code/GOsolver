@@ -104,6 +104,10 @@
   tr.total td { border-top: 1px solid var(--line); font-weight: 600; padding-top: 6px; }
   .why { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
   .zero td { color: var(--muted); opacity: .6; }
+  .count h3 { font-size: 13px; margin: 12px 0 4px; font-weight: 600; }
+  .count h3:first-of-type { margin-top: 0; }
+  .count .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .count td.who { width: 60px; }
 </style>
 </head>
 <body>
@@ -132,6 +136,10 @@
       </div>
     </div>
 
+    <div class="panel count" id="countPanel" hidden>
+      <h2>Final count</h2>
+      <div id="count"></div>
+    </div>
     <div class="panel">
       <h2>Agent's last move</h2>
       <div id="agent"><div class="why">No move yet.</div></div>
@@ -207,9 +215,23 @@ function drawBoard() {
   const canPlay = state.your_turn && !busy;
   board.classList.toggle("disabled", !canPlay);
 
+  // After the game: which stones were judged dead, and who owns each point
+  const final = state.final;
+  const dead = new Set(final ? final.dead.map(([r, c]) => `${r},${c}`) : []);
+  const territoryMark = (cx, cy, owner) =>
+    el("rect", { x: cx - CELL * 0.14, y: cy - CELL * 0.14, width: CELL * 0.28, height: CELL * 0.28,
+                 fill: owner === "B" ? "#111" : "#fafafa", stroke: owner === "B" ? "none" : "#555",
+                 "stroke-width": 1 });
+
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
       const cx = MARGIN + c * CELL, cy = MARGIN + r * CELL, v = state.board[r][c];
+      if (v !== "." && dead.has(`${r},${c}`)) {
+        // dead stone: drawn faded, with the owner's territory mark on top
+        el("circle", { cx, cy, r: CELL * 0.46, fill: `url(#stone${v})`, opacity: 0.35 });
+        territoryMark(cx, cy, final.owners[r][c]);
+        continue;
+      }
       if (v !== ".") {
         el("circle", { cx: cx + 1.5, cy: cy + 2.5, r: CELL * 0.46, fill: "rgba(0,0,0,.25)" });
         el("circle", { cx, cy, r: CELL * 0.46, fill: `url(#stone${v})`,
@@ -219,6 +241,7 @@ function drawBoard() {
                          stroke: v === "B" ? "#fff" : "#111", "stroke-width": 2.5 });
         continue;
       }
+      if (final && final.owners[r][c]) territoryMark(cx, cy, final.owners[r][c]);
       const hintIndex = hints.findIndex(h => h.move[0] === r && h.move[1] === c);
       if (hintIndex >= 0) {
         el("circle", { cx, cy, r: CELL * 0.3, fill: "var(--accent)", opacity: 0.85 });
@@ -249,7 +272,8 @@ function drawPanel() {
 
   if (state.game_over) {
     const youWon = state.winner === state.human;
-    status.textContent = youWon ? "You win!" : "The agent wins.";
+    const margin = Math.abs(state.score.B - state.score.W);
+    status.textContent = (youWon ? "You win" : "The agent wins") + ` by ${margin}.`;
   } else if (busy) {
     status.textContent = "Agent is thinking…";
   } else {
@@ -264,6 +288,8 @@ function drawPanel() {
   document.getElementById("capW").textContent = state.captures.W;
   document.getElementById("pass").disabled = !state.your_turn || busy;
   document.getElementById("hint").disabled = !state.your_turn || busy;
+
+  drawCount();
 
   const agent = document.getElementById("agent");
   const a = state.agent_move;
@@ -290,6 +316,27 @@ function drawPanel() {
     strategy.value = state.strategy;
     document.getElementById("color").value = state.human;
   }
+}
+
+function drawCount() {
+  const panel = document.getElementById("countPanel");
+  const f = state.final;
+  panel.hidden = !f;
+  if (!f) return;
+  const row = (who, parts, total) =>
+    `<tr><td class="who">${who}</td><td>${parts}</td><td class="num">${total}</td></tr>`;
+  const deadOf = color => f.dead.filter(([r, c]) => state.board[r][c] === color).length;
+  document.getElementById("count").innerHTML =
+    `<h3>Area scoring (Chinese rules, decides this game)</h3><table>` +
+    row("Black", `${f.stones.B} stones + ${f.territory.B} territory`, f.area_total.B) +
+    row("White", `${f.stones.W} stones + ${f.territory.W} territory + ${f.komi} komi`, f.area_total.W) +
+    `</table><h3>Territory scoring (Japanese rules), for comparison</h3><table>` +
+    row("Black", `${f.territory.B} territory + ${f.prisoners.B} prisoners`, f.territory_total.B) +
+    row("White", `${f.territory.W} territory + ${f.prisoners.W} prisoners + ${f.komi} komi`,
+        f.territory_total.W) +
+    `</table><div class="note">Dead stones removed before counting: ${deadOf("B")} black, ` +
+    `${deadOf("W")} white (faded on the board). Small squares mark territory. ` +
+    `Dead stones are estimated from 100 random playouts, so check them by eye.</div>`;
 }
 
 function render(newState) {

@@ -57,10 +57,42 @@ def show_agent_move(state):
 
 
 def show_result(state):
-    score = state["score"]
-    print(f"\n Game over.  Black {score[BLACK]}  White {score[WHITE]} (incl. komi)")
+    """The end-of-game count: a map of who owns every point, then the totals."""
+    final = state["final"]
+    dead = {tuple(p) for p in final["dead"]}
+    owners = final["owners"]
+    size = state["size"]
+
+    print("\n Game over. Counting (dead stones are taken off first):")
+    print("\n   " + " ".join(str(c) for c in range(size)))
+    for r in range(size):
+        cells = []
+        for c in range(size):
+            value = state["board"][r][c]
+            if (r, c) in dead:
+                cells.append(SYMBOLS[value].lower())       # x / o: dead stone
+            elif value != EMPTY:
+                cells.append(SYMBOLS[value])               # X / O: living stone
+            else:
+                cells.append({BLACK: "b", WHITE: "w"}.get(owners[r][c], "."))
+        print(f"{r:>2} " + " ".join(cells))
+    print("\n   X O = living stones   x o = dead stones (removed)")
+    print("   b w = territory (empty points only Black / White surrounds)   . = nobody's")
+
+    stones, territory, komi = final["stones"], final["territory"], final["komi"]
+    area, prisoners, terr = final["area_total"], final["prisoners"], final["territory_total"]
+    print("\n Area scoring (Chinese rules; decides the game here):")
+    print(f"   Black: {stones[BLACK]} stones + {territory[BLACK]} territory = {area[BLACK]:g}")
+    print(f"   White: {stones[WHITE]} stones + {territory[WHITE]} territory + {komi:g} komi = {area[WHITE]:g}")
+    print(" Territory scoring (Japanese rules), for comparison:")
+    print(f"   Black: {territory[BLACK]} territory + {prisoners[BLACK]} prisoners = {terr[BLACK]:g}")
+    print(f"   White: {territory[WHITE]} territory + {prisoners[WHITE]} prisoners + {komi:g} komi = {terr[WHITE]:g}")
+    if final["territory_winner"] != final["winner"]:
+        print(f"   (under territory scoring {NAMES[final['territory_winner']]} would win)")
+
+    margin = abs(area[BLACK] - area[WHITE])
     you_won = state["winner"] == state["human"]
-    print(f" {NAMES[state['winner']]} wins. " + ("You win!" if you_won else "The agent wins."))
+    print(f"\n {NAMES[state['winner']]} wins by {margin:g}. " + ("You win!" if you_won else "The agent wins."))
 
 
 def parse_move(text):
