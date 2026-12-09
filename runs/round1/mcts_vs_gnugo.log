@@ -1,0 +1,19 @@
+
+mcts:200:tactical:heavy vs gnugo: 10 games
+  game   1: B=mcts:200:tactical:heavy W=gnugo          gnugo wins             (95 moves, scored by gnugo: W+96.5)
+  game   2: B=gnugo          W=mcts:200:tactical:heavy gnugo wins             (92 moves, scored by gnugo: B+75.5)
+  game   3: B=mcts:200:tactical:heavy W=gnugo          gnugo wins             (79 moves, scored by gnugo: W+38.5)
+  game   4: B=gnugo          W=mcts:200:tactical:heavy gnugo wins             (66 moves, scored by gnugo: B+33.5)
+  game   5: B=mcts:200:tactical:heavy W=gnugo          gnugo wins             (107 moves, scored by gnugo: W+101.5)
+  game   6: B=gnugo          W=mcts:200:tactical:heavy gnugo wins             (72 moves, scored by gnugo: B+73.5)
+  game   7: B=mcts:200:tactical:heavy W=gnugo          gnugo wins             (73 moves, scored by gnugo: W+48.5)
+  game   8: B=gnugo          W=mcts:200:tactical:heavy gnugo wins             (82 moves, scored by gnugo: B+28.5)
+  game   9: B=mcts:200:tactical:heavy W=gnugo          gnugo wins             (111 moves, scored by gnugo: W+104.5)
+  game  10: B=gnugo          W=mcts:200:tactical:heavy gnugo wins             (78 moves, scored by gnugo: B+3.5)
+
+Results
+mcts:200:tactical:heavy vs gnugo              0/10  =    0% (95% CI   0%- 28%)   Elo diff  -798
+
+Average seconds per move:
+  mcts:200:tactical:heavy  0.398
+  gnugo             0.010

@@ -1,0 +1,19 @@
+
+mcts:200:tactical:heavy vs mcts:200:aggressive: 10 games
+  game   1: B=mcts:200:tactical:heavy W=mcts:200:aggressive mcts:200:tactical:heavy wins (97 moves, two passes)
+  game   2: B=mcts:200:aggressive W=mcts:200:tactical:heavy mcts:200:tactical:heavy wins (85 moves, two passes)
+  game   3: B=mcts:200:tactical:heavy W=mcts:200:aggressive mcts:200:tactical:heavy wins (94 moves, two passes)
+  game   4: B=mcts:200:aggressive W=mcts:200:tactical:heavy mcts:200:tactical:heavy wins (93 moves, two passes)
+  game   5: B=mcts:200:tactical:heavy W=mcts:200:aggressive mcts:200:tactical:heavy wins (83 moves, two passes)
+  game   6: B=mcts:200:aggressive W=mcts:200:tactical:heavy mcts:200:tactical:heavy wins (87 moves, two passes)
+  game   7: B=mcts:200:tactical:heavy W=mcts:200:aggressive mcts:200:tactical:heavy wins (85 moves, two passes)
+  game   8: B=mcts:200:aggressive W=mcts:200:tactical:heavy mcts:200:aggressive wins (94 moves, two passes)
+  game   9: B=mcts:200:tactical:heavy W=mcts:200:aggressive mcts:200:tactical:heavy wins (97 moves, two passes)
+  game  10: B=mcts:200:aggressive W=mcts:200:tactical:heavy mcts:200:tactical:heavy wins (83 moves, two passes)
+
+Results
+mcts:200:tactical:heavy vs mcts:200:aggressive   9/10  =   90% (95% CI  60%- 98%)   Elo diff  +382
+
+Average seconds per move:
+  mcts:200:tactical:heavy  0.280
+  mcts:200:aggressive  0.155

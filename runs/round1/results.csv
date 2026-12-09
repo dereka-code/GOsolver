@@ -1,0 +1,61 @@
+time,black,white,winner,margin,moves,reason
+2026-12-09T12:49:25,greedy:tactical,greedy:aggressive,B,13.5,78,two passes
+2026-12-09T12:49:25,greedy:aggressive,greedy:tactical,W,26.5,87,two passes
+2026-12-09T12:49:25,greedy:tactical,greedy:aggressive,B,21.5,84,two passes
+2026-12-09T12:49:25,greedy:aggressive,greedy:tactical,W,88.5,126,two passes
+2026-12-09T12:49:25,greedy:tactical,greedy:aggressive,B,70.5,113,two passes
+2026-12-09T12:49:25,greedy:aggressive,greedy:tactical,W,14.5,89,two passes
+2026-12-09T12:49:25,greedy:tactical,greedy:aggressive,B,7.5,74,two passes
+2026-12-09T12:49:26,greedy:aggressive,greedy:tactical,W,0.5,81,two passes
+2026-12-09T12:49:26,greedy:tactical,greedy:aggressive,B,70.5,119,two passes
+2026-12-09T12:49:26,greedy:aggressive,greedy:tactical,W,85.5,118,two passes
+2026-12-09T12:49:26,greedy:tactical,greedy:aggressive,B,73.5,119,two passes
+2026-12-09T12:49:26,greedy:aggressive,greedy:tactical,W,88.5,118,two passes
+2026-12-09T12:49:26,greedy:tactical,greedy:aggressive,B,73.5,119,two passes
+2026-12-09T12:49:26,greedy:aggressive,greedy:tactical,W,34.5,86,two passes
+2026-12-09T12:49:26,greedy:tactical,greedy:aggressive,B,9.5,78,two passes
+2026-12-09T12:49:26,greedy:aggressive,greedy:tactical,W,20.5,93,two passes
+2026-12-09T12:49:26,greedy:tactical,greedy:aggressive,B,73.5,109,two passes
+2026-12-09T12:49:27,greedy:aggressive,greedy:tactical,W,24.5,80,two passes
+2026-12-09T12:49:27,greedy:tactical,greedy:aggressive,B,73.5,115,two passes
+2026-12-09T12:49:27,greedy:aggressive,greedy:tactical,W,24.5,90,two passes
+2026-12-09T12:49:27,greedy:tactical,gnugo,W,91.5,81,scored by gnugo: W+91.5
+2026-12-09T12:49:28,gnugo,greedy:tactical,B,80.5,94,scored by gnugo: B+80.5
+2026-12-09T12:49:29,greedy:tactical,gnugo,W,103.5,117,scored by gnugo: W+103.5
+2026-12-09T12:49:29,gnugo,greedy:tactical,B,39.5,42,scored by gnugo: B+39.5
+2026-12-09T12:49:30,greedy:tactical,gnugo,W,90.5,79,scored by gnugo: W+90.5
+2026-12-09T12:49:30,gnugo,greedy:tactical,B,13.5,50,scored by gnugo: B+13.5
+2026-12-09T12:49:30,greedy:tactical,gnugo,W,56.5,105,scored by gnugo: W+56.5
+2026-12-09T12:49:31,gnugo,greedy:tactical,B,16.5,86,scored by gnugo: B+16.5
+2026-12-09T12:49:31,greedy:tactical,gnugo,W,44.5,77,scored by gnugo: W+44.5
+2026-12-09T12:49:32,gnugo,greedy:tactical,B,28.5,82,scored by gnugo: B+28.5
+2026-12-09T12:49:33,greedy:tactical,gnugo,W,107.5,117,scored by gnugo: W+107.5
+2026-12-09T12:49:33,gnugo,greedy:tactical,B,76.5,82,scored by gnugo: B+76.5
+2026-12-09T12:49:34,greedy:tactical,gnugo,W,90.5,79,scored by gnugo: W+90.5
+2026-12-09T12:49:35,gnugo,greedy:tactical,B,83.5,98,scored by gnugo: B+83.5
+2026-12-09T12:49:36,greedy:tactical,gnugo,W,113.5,125,scored by gnugo: W+113.5
+2026-12-09T12:49:37,gnugo,greedy:tactical,B,80.5,90,scored by gnugo: B+80.5
+2026-12-09T12:49:37,greedy:tactical,gnugo,W,40.5,79,scored by gnugo: W+40.5
+2026-12-09T12:49:38,gnugo,greedy:tactical,B,21.5,86,scored by gnugo: B+21.5
+2026-12-09T12:49:39,greedy:tactical,gnugo,W,108.5,125,scored by gnugo: W+108.5
+2026-12-09T12:49:39,gnugo,greedy:tactical,B,31.5,76,scored by gnugo: B+31.5
+2026-12-09T12:50:07,mcts:200:tactical:heavy,mcts:200:aggressive,B,31.5,97,two passes
+2026-12-09T12:50:27,mcts:200:aggressive,mcts:200:tactical:heavy,W,34.5,85,two passes
+2026-12-09T12:50:46,mcts:200:tactical:heavy,mcts:200:aggressive,B,2.5,94,two passes
+2026-12-09T12:51:03,mcts:200:aggressive,mcts:200:tactical:heavy,W,2.5,93,two passes
+2026-12-09T12:51:21,mcts:200:tactical:heavy,mcts:200:aggressive,B,11.5,83,two passes
+2026-12-09T12:51:40,mcts:200:aggressive,mcts:200:tactical:heavy,W,12.5,87,two passes
+2026-12-09T12:52:03,mcts:200:tactical:heavy,mcts:200:aggressive,B,5.5,85,two passes
+2026-12-09T12:52:21,mcts:200:aggressive,mcts:200:tactical:heavy,B,3.5,94,two passes
+2026-12-09T12:52:45,mcts:200:tactical:heavy,mcts:200:aggressive,B,49.5,97,two passes
+2026-12-09T12:53:00,mcts:200:aggressive,mcts:200:tactical:heavy,W,4.5,83,two passes
+2026-12-09T12:53:24,mcts:200:tactical:heavy,gnugo,W,96.5,95,scored by gnugo: W+96.5
+2026-12-09T12:53:46,gnugo,mcts:200:tactical:heavy,B,75.5,92,scored by gnugo: B+75.5
+2026-12-09T12:53:58,mcts:200:tactical:heavy,gnugo,W,38.5,79,scored by gnugo: W+38.5
+2026-12-09T12:54:10,gnugo,mcts:200:tactical:heavy,B,33.5,66,scored by gnugo: B+33.5
+2026-12-09T12:54:36,mcts:200:tactical:heavy,gnugo,W,101.5,107,scored by gnugo: W+101.5
+2026-12-09T12:54:52,gnugo,mcts:200:tactical:heavy,B,73.5,72,scored by gnugo: B+73.5
+2026-12-09T12:55:05,mcts:200:tactical:heavy,gnugo,W,48.5,73,scored by gnugo: W+48.5
+2026-12-09T12:55:18,gnugo,mcts:200:tactical:heavy,B,28.5,82,scored by gnugo: B+28.5
+2026-12-09T12:55:44,mcts:200:tactical:heavy,gnugo,W,104.5,111,scored by gnugo: W+104.5
+2026-12-09T12:55:56,gnugo,mcts:200:tactical:heavy,B,3.5,78,scored by gnugo: B+3.5
