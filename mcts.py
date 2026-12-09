@@ -53,7 +53,8 @@ class Node:
         self.parent = parent
         self.just_moved = just_moved    # color that played `move`
         self.children = []
-        self.untried = untried          # moves not expanded yet (best last)
+        self.untried = untried          # moves not expanded yet (best last);
+                                        # None = not worked out yet (see search)
         self.priors = priors or {}      # move -> 0..1 score from the reward function
         self.prior = prior              # this node's own 0..1 score
         self.visits = 0
@@ -152,6 +153,12 @@ def search(game, playouts=400, time_limit=None, rng=None, c=EXPLORATION, prior=N
             apply(sim, node.move)
 
         # 2. EXPAND
+        # A node's own move list (and its reward priors, the expensive
+        # part) is worked out the first time the search comes back to
+        # it, not when it is created: most new nodes are leaves that
+        # are never visited again, so their moves are never needed.
+        if node.untried is None:
+            node.untried, node.priors = tree_moves(sim, rng, prior)
         while can_expand(node, widen) and not sim.game_over():
             move = node.untried.pop()
             mover = sim.current_player
@@ -159,8 +166,8 @@ def search(game, playouts=400, time_limit=None, rng=None, c=EXPLORATION, prior=N
                 continue                    # illegal here (suicide/ko): drop it
             if move == "pass":
                 sim.pass_turn()
-            untried, priors = ([], {}) if sim.game_over() else tree_moves(sim, rng, prior)
-            child = Node(move, node, mover, untried, priors, node.priors.get(move, 0.0))
+            untried = [] if sim.game_over() else None       # filled in on the next visit
+            child = Node(move, node, mover, untried, prior=node.priors.get(move, 0.0))
             node.children.append(child)
             node = child
             break

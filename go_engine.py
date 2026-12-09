@@ -81,10 +81,15 @@ class GoGame:
         self.consecutive_passes = 0
         self.captures = {BLACK: 0, WHITE: 0} # stones each player has captured
 
-        # Ko bookkeeping: the board as it was BEFORE the last move.
-        # A new move may not recreate it.
+        # Ko bookkeeping. Simple ko (the default): `ko_point` is the one
+        # point `ko_player` may not play on right now, because it would
+        # just recapture and repeat the board (None if there is no ko).
+        self.ko_point = None
+        self.ko_player = None
+        # With superko=True we compare whole boards instead:
+        # previous_state = the board as it was BEFORE the last move, and
+        # history = every position seen so far.
         self.previous_state = None
-        # Every position seen so far (only used if superko=True)
         self.history = {self.board_key()}
         self.move_history = []               # list of (color, (row, col) or "pass")
 
@@ -228,59 +233,108 @@ class GoGame:
     # Playing moves
     # -----------------------------------------
 
+    def _captured_if_no_liberty(self, row, col):
+        """If the group at (row, col) has NO liberties, return its stones;
+        otherwise return None. Stops at the first liberty it finds, which
+        is much faster than collecting all of them (most groups we check
+        are alive, and we only need to know that)."""
+        color = self.board[row][col]
+        board = self.board
+        stones = {(row, col)}
+        stack = [(row, col)]
+        while stack:
+            point = stack.pop()
+            for nr, nc in self.neighbors[point]:
+                value = board[nr][nc]
+                if value == EMPTY:
+                    return None                  # found a liberty: alive
+                if value == color and (nr, nc) not in stones:
+                    stones.add((nr, nc))
+                    stack.append((nr, nc))
+        return stones
+
     def _apply_move(self, row, col, player):
         """Place a stone and resolve captures / legality.
-        Returns (MoveResult, undo_info). If the move is illegal,
+        Returns (MoveResult, key_after). key_after is the new board as a
+        string with superko=True, else None. If the move is illegal,
         the board is already restored when this returns."""
         if not self.is_on_board(row, col):
             return MoveResult(False, "outside the board"), None
         if self.board[row][col] != EMPTY:
             return MoveResult(False, "point already occupied"), None
 
-        key_before = self.board_key()
         enemy = other_color(player)
         board = self.board
+        neighbors = self.neighbors[(row, col)]
         board[row][col] = player
 
         # 1) Capture enemy groups that just lost their last liberty
         captured = []
-        for nr, nc in self.neighbors[(row, col)]:
+        for nr, nc in neighbors:
             if board[nr][nc] == enemy:
-                stones, libs = self.get_group_and_liberties(nr, nc)
-                if not libs:
+                stones = self._captured_if_no_liberty(nr, nc)
+                if stones:
                     for sr, sc in stones:
                         board[sr][sc] = EMPTY
                     captured.extend(stones)
 
-        # 2) Suicide check (only possible if nothing was captured)
-        if not captured:
-            _, own_libs = self.get_group_and_liberties(row, col)
-            if not own_libs:
+        # 2) Suicide check (only possible if nothing was captured, and
+        #    only if the new stone has no empty neighbor of its own)
+        if not captured and all(board[nr][nc] != EMPTY for nr, nc in neighbors):
+            if self._captured_if_no_liberty(row, col):
                 board[row][col] = EMPTY
                 return MoveResult(False, "suicide"), None
 
-        # 3) Ko check: the new board may not equal the board before the last move
-        key_after = self.board_key()
-        if key_after == self.previous_state or (self.superko and key_after in self.history):
+        # 3) Ko check
+        key_after = None
+        if self.superko:
+            # compare whole boards: no earlier position may come back
+            key_after = self.board_key()
+            illegal_ko = key_after == self.previous_state or key_after in self.history
+        else:
+            # Simple ko: retaking the ko point is illegal when it captures
+            # just the one stone that took the ko (that would recreate
+            # the board from before the opponent's move).
+            illegal_ko = ((row, col) == self.ko_point and player == self.ko_player
+                          and len(captured) == 1)
+        if illegal_ko:
             board[row][col] = EMPTY
             for sr, sc in captured:
                 board[sr][sc] = enemy
             return MoveResult(False, "ko"), None
 
-        return MoveResult(True, "", captured), (key_before, key_after)
+        return MoveResult(True, "", captured), key_after
+
+    def _new_ko_point(self, row, col, player, captured):
+        """After a legal move: is there a ko now? Only when the move
+        captured exactly one stone, and the new stone stands alone with
+        that captured point as its only liberty. Then the opponent may
+        not immediately play on the captured point."""
+        if len(captured) != 1:
+            return None
+        board = self.board
+        for nr, nc in self.neighbors[(row, col)]:
+            if board[nr][nc] == player:
+                return None                      # not a single stone
+            if board[nr][nc] == EMPTY and (nr, nc) != captured[0]:
+                return None                      # has another liberty
+        return captured[0]
 
     def play_move(self, row, col):
         """Play a stone for the current player. Returns a MoveResult
         (truthy if legal). Illegal moves leave the game unchanged."""
         player = self.current_player
-        result, undo_info = self._apply_move(row, col, player)
+        key_before = self.board_key() if self.superko else None
+        result, key_after = self._apply_move(row, col, player)
         if not result:
             return result
 
-        key_before, key_after = undo_info
-        self.previous_state = key_before
         if self.superko:
+            self.previous_state = key_before
             self.history.add(key_after)
+        else:
+            self.ko_point = self._new_ko_point(row, col, player, result.captured)
+            self.ko_player = other_color(player)
         self.captures[player] += len(result.captured)
         self.move_history.append((player, (row, col)))
         self.consecutive_passes = 0
@@ -290,7 +344,7 @@ class GoGame:
     def is_legal(self, row, col, player=None):
         """Check a move without changing the game."""
         player = player or self.current_player
-        result, undo_info = self._apply_move(row, col, player)
+        result, _ = self._apply_move(row, col, player)
         if result:
             # undo the trial move
             self.board[row][col] = EMPTY
@@ -312,6 +366,7 @@ class GoGame:
     def pass_turn(self):
         self.consecutive_passes += 1
         self.previous_state = None           # a pass lifts the ko restriction
+        self.ko_point = None
         self.move_history.append((self.current_player, "pass"))
         self.current_player = other_color(self.current_player)
 
