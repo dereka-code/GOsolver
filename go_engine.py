@@ -147,6 +147,28 @@ class GoGame:
 
         return stones, liberties
 
+    def liberties_up_to(self, row, col, limit):
+        """Liberties of the group at (row, col), but stop searching once
+        `limit` have been found. Asking "does it have 1 liberty or 2+?"
+        (limit=2) is much faster than collecting all of them."""
+        color = self.board[row][col]
+        board = self.board
+        stones = {(row, col)}
+        liberties = set()
+        stack = [(row, col)]
+        while stack:
+            point = stack.pop()
+            for nr, nc in self.neighbors[point]:
+                value = board[nr][nc]
+                if value == EMPTY:
+                    liberties.add((nr, nc))
+                    if len(liberties) >= limit:
+                        return liberties
+                elif value == color and (nr, nc) not in stones:
+                    stones.add((nr, nc))
+                    stack.append((nr, nc))
+        return liberties
+
     def get_group(self, row, col):
         return self.get_group_and_liberties(row, col)[0]
 
@@ -341,17 +363,34 @@ class GoGame:
         self.current_player = other_color(player)
         return result
 
+    def _undo_trial(self, row, col, player, captured):
+        """Take back a move made by _apply_move (used for look-ahead only)."""
+        self.board[row][col] = EMPTY
+        enemy = other_color(player)
+        for sr, sc in captured:
+            self.board[sr][sc] = enemy
+
     def is_legal(self, row, col, player=None):
         """Check a move without changing the game."""
         player = player or self.current_player
         result, _ = self._apply_move(row, col, player)
         if result:
-            # undo the trial move
-            self.board[row][col] = EMPTY
-            enemy = other_color(player)
-            for sr, sc in result.captured:
-                self.board[sr][sc] = enemy
+            self._undo_trial(row, col, player, result.captured)
         return result.legal
+
+    def try_move(self, row, col, player=None, limit=1000):
+        """Look one move ahead without changing the game.
+        Returns (MoveResult, liberties): how many liberties the new
+        stone's group would have (0 if the move is illegal), counting
+        at most `limit` of them.
+        Example: liberties == 1 and nothing captured -> self-atari."""
+        player = player or self.current_player
+        result, _ = self._apply_move(row, col, player)
+        if not result:
+            return result, 0
+        libs = self.liberties_up_to(row, col, limit)
+        self._undo_trial(row, col, player, result.captured)
+        return result, len(libs)
 
     def legal_moves(self, player=None):
         """Every legal (row, col) for `player` (passing is always legal too)."""

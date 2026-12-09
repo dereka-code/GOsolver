@@ -10,6 +10,7 @@
 #     (move 40 of a saved baseline game)
 #   - MCTS playouts per second (pure and guided by "tactical")
 #   - seconds for one greedy move and one mcts:200:tactical move
+#     (random and heavy practice games)
 # Run it before and after an engine change and compare.
 # =========================================================
 
@@ -77,6 +78,9 @@ def main():
     guided = seconds(lambda: mcts_decide(mid, color, 200, rng=random.Random(1), prior="tactical"), repeats)
     rows.append(("MCTS playouts/s, tactical, move 40", f"{200 / guided:8.0f}"))
     rows.append(("s per mcts:200:tactical move", f"{guided:8.3f}"))
+    heavy = seconds(lambda: mcts_decide(mid, color, 200, rng=random.Random(1), prior="tactical",
+                                        policy="heavy"), repeats)
+    rows.append(("s per mcts:200:tactical:heavy move", f"{heavy:8.3f}"))
     for strategy in ("aggressive", "tactical"):
         t = seconds(lambda: decide(mid, color, strategy, random.Random(1)), repeats * 3)
         rows.append((f"s per greedy:{strategy} move", f"{t:8.4f}"))

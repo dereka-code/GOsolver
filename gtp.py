@@ -8,6 +8,7 @@
 #                tournament.py uses it.
 #   serve()    - make OUR bot speak GTP, so outside tools can play it:
 #                    python3 gtp.py --agent mcts --playouts 400
+#                    python3 gtp.py --agent mcts --playouts 200 --prior tactical --policy heavy
 #                    python3 gtp.py --agent greedy --strategy passive
 #
 # GTP coordinates: columns are letters A..J WITHOUT "I", rows are
@@ -130,14 +131,16 @@ def parse_final_score(text):
 # Server: make our bot speak GTP
 # ---------------------------------------------------------
 
-def make_move_fn(agent, strategy, playouts, time_limit, rng):
-    """Return choose(game, color) -> (row, col) or "pass" for our agents."""
+def make_move_fn(agent, strategy, playouts, time_limit, rng, prior=None, policy="random"):
+    """Return choose(game, color) -> (row, col) or "pass" for our agents.
+    prior/policy: MCTS only (reward strategy that guides it, playout policy)."""
     if agent == "greedy":
         from agent import choose_move
         return lambda g, c: choose_move(g, c, strategy, rng)
     if agent == "mcts":
         from mcts import mcts_decide
-        return lambda g, c: mcts_decide(g, c, playouts, time_limit, rng).move
+        return lambda g, c: mcts_decide(g, c, playouts, time_limit, rng,
+                                        prior=prior, policy=policy).move
     raise ValueError(f"unknown agent {agent!r}")
 
 
@@ -221,9 +224,15 @@ def main():
     parser.add_argument("--strategy", default="aggressive", help="greedy agent's strategy")
     parser.add_argument("--playouts", type=int, default=400, help="MCTS playouts per move")
     parser.add_argument("--time", type=float, default=None, help="MCTS seconds per move (overrides --playouts)")
+    parser.add_argument("--prior", default="tactical",
+                        help="MCTS: reward strategy that guides the search ('none' = pure MCTS)")
+    parser.add_argument("--policy", choices=["random", "heavy"], default="random",
+                        help="MCTS: how practice games are played")
     parser.add_argument("--seed", type=int, default=None)
     args = parser.parse_args()
-    choose = make_move_fn(args.agent, args.strategy, args.playouts, args.time, random.Random(args.seed))
+    prior = None if args.prior == "none" else args.prior
+    choose = make_move_fn(args.agent, args.strategy, args.playouts, args.time,
+                          random.Random(args.seed), prior, args.policy)
     serve(choose, name=f"go-solver-{args.agent}")
 
 

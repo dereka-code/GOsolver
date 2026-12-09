@@ -11,9 +11,12 @@
 #   2. EXPAND:    at the first position that still has untried moves,
 #                 try one of them and add it to the tree.
 #   3. SIMULATE:  from there, both sides play RANDOM moves to the end
-#                 of the game (never filling their own eyes).
+#                 of the game (never filling their own eyes), or with
+#                 policy="heavy" slightly smarter ones (see playout.py).
 #   4. BACKUP:    walk back up the path and record who won in every
-#                 node we passed through.
+#                 node we passed through. The value backed up is
+#                 1 for a win (0 for a loss) plus a small bonus or
+#                 penalty for the score margin (SCORE_WEIGHT below).
 # After all playouts, play the move that was visited most often.
 #
 # Two flavors:
@@ -35,12 +38,17 @@ import random
 import time
 
 from agent import Decision, leading
-from go_engine import EMPTY, other_color
-from playout import MAX_PLAYOUT_MOVES, random_playout   # noqa: F401 (re-exported)
+from go_engine import BLACK, EMPTY, WHITE, other_color
+from playout import MAX_PLAYOUT_MOVES, PLAYOUT_POLICIES, random_playout   # noqa: F401 (re-exported)
 from reward import compute_reward
 
 EXPLORATION = 1.4          # the "C" in UCB. Higher = explore more.
 PRIOR_WEIGHT = 2.0         # how much the reward-function bonus counts
+SCORE_WEIGHT = 0.1         # how much the score margin counts next to win/loss.
+                           # Without it, once a game is decided every move
+                           # looks the same, so throwing stones away costs
+                           # nothing. Kept small so winning always comes first.
+SCORE_SCALE = 40           # a margin of 40+ points counts as the full bonus
 WIDENING = 2.0             # with a prior: a position with N visits looks at
                            # only its top 1 + WIDENING*sqrt(N) moves
 
@@ -58,7 +66,8 @@ class Node:
         self.priors = priors or {}      # move -> 0..1 score from the reward function
         self.prior = prior              # this node's own 0..1 score
         self.visits = 0
-        self.wins = 0.0                 # wins for `just_moved`
+        self.wins = 0                   # playouts won by `just_moved`
+        self.value = 0.0                # wins + score bonus, used to pick moves
 
     def ucb_child(self, c, prior_weight=PRIOR_WEIGHT):
         """Child with the highest score:
@@ -68,7 +77,7 @@ class Node:
         log_n = math.log(self.visits)
         return max(
             self.children,
-            key=lambda ch: ch.wins / ch.visits
+            key=lambda ch: ch.value / ch.visits
             + c * math.sqrt(log_n / ch.visits)
             + prior_weight * ch.prior / (1 + ch.visits),
         )
@@ -132,12 +141,27 @@ def apply(game, move):
         game.play_move(*move)
 
 
-def search(game, playouts=400, time_limit=None, rng=None, c=EXPLORATION, prior=None):
+def playout_value(score, color):
+    """What one finished practice game is worth to `color`:
+    1 for a win (0 for a loss) + SCORE_WEIGHT * margin/SCORE_SCALE,
+    with the margin term clamped to -1..1."""
+    winner = BLACK if score[BLACK] > score[WHITE] else WHITE   # same rule as GoGame.winner()
+    margin = score[color] - score[other_color(color)]
+    bonus = max(-1.0, min(1.0, margin / SCORE_SCALE))
+    return (1.0 if color == winner else 0.0) + SCORE_WEIGHT * bonus
+
+
+def search(game, playouts=400, time_limit=None, rng=None, c=EXPLORATION, prior=None,
+           policy="random"):
     """Run MCTS from `game` (left unchanged) for the player to move.
     Stops after `playouts` playouts, or after `time_limit` seconds if given.
     prior: a strategy name to guide the search with the reward function.
+    policy: how practice games are played, "random" or "heavy".
     Returns the root Node, whose children hold the statistics."""
     rng = rng or random
+    if policy not in PLAYOUT_POLICIES:
+        raise ValueError(f"unknown playout policy {policy!r}; known: {sorted(PLAYOUT_POLICIES)}")
+    play_out = PLAYOUT_POLICIES[policy]
     root_game = game.copy()
     root = Node(None, None, other_color(game.current_player), *tree_moves(root_game, rng, prior))
 
@@ -173,11 +197,16 @@ def search(game, playouts=400, time_limit=None, rng=None, c=EXPLORATION, prior=N
             break
 
         # 3. SIMULATE
-        winner = random_playout(sim, rng)
+        play_out(sim, rng)
+        score = sim.score()
+        winner = BLACK if score[BLACK] > score[WHITE] else WHITE
+        values = {BLACK: playout_value(score, BLACK), WHITE: playout_value(score, WHITE)}
 
-        # 4. BACKUP
+        # 4. BACKUP: each node counts the result from the side of the
+        #    player who made its move
         while node is not None:
             node.visits += 1
+            node.value += values[node.just_moved]
             if node.just_moved == winner:
                 node.wins += 1
             node = node.parent
@@ -186,7 +215,8 @@ def search(game, playouts=400, time_limit=None, rng=None, c=EXPLORATION, prior=N
     return root
 
 
-def mcts_decide(game, color, playouts=400, time_limit=None, rng=None, c=EXPLORATION, prior=None):
+def mcts_decide(game, color, playouts=400, time_limit=None, rng=None, c=EXPLORATION, prior=None,
+                policy="random"):
     """Pick a move for `color` with MCTS. Same pass rule as the greedy
     agent: if the opponent just passed and I'm ahead, pass and win."""
     last = game.move_history[-1] if game.move_history else None
@@ -197,7 +227,7 @@ def mcts_decide(game, color, playouts=400, time_limit=None, rng=None, c=EXPLORAT
         game = game.copy()
         game.current_player = color
 
-    root = search(game, playouts, time_limit, rng, c, prior)
+    root = search(game, playouts, time_limit, rng, c, prior, policy)
     if not root.children:
         return Decision("pass", why="no useful moves left")
 

@@ -15,6 +15,8 @@
 #   mcts[:N]            pure MCTS with N playouts per move (default 400)
 #   mcts:Ns             MCTS with N seconds per move, e.g. mcts:2s
 #   mcts:N:strategy     MCTS guided by a reward strategy, e.g. mcts:400:aggressive
+#   mcts:N:strategy:policy   ... with "random" or "heavy" practice games,
+#                       e.g. mcts:200:tactical:heavy (mcts:200::heavy = pure, heavy)
 #   gtp:<command>       any outside GTP engine (KataGo, GNU Go, ...)
 #
 # For each pairing it prints wins, win rate with a 95% confidence
@@ -84,14 +86,15 @@ class GreedyPlayer(Player):
 
 
 class MCTSPlayer(Player):
-    def __init__(self, name, playouts, time_limit, rng, prior=None):
+    def __init__(self, name, playouts, time_limit, rng, prior=None, policy="random"):
         super().__init__(name)
         self.playouts, self.time_limit, self.rng, self.prior = playouts, time_limit, rng, prior
+        self.policy = policy
 
     def genmove(self, game, color):
         from mcts import mcts_decide
         return mcts_decide(game, color, self.playouts, self.time_limit, self.rng,
-                           prior=self.prior).move
+                           prior=self.prior, policy=self.policy).move
 
 
 class GTPPlayer(Player):
@@ -134,11 +137,17 @@ def make_player(spec, rng):
         strategy = arg or "aggressive"
         return GreedyPlayer(label or f"greedy:{strategy}", strategy, rng)
     if kind == "mcts":
-        budget, _, prior = (arg or "400").partition(":")
+        from playout import PLAYOUT_POLICIES
+        budget, _, rest = (arg or "400").partition(":")
+        prior, _, policy = rest.partition(":")
+        policy = policy or "random"
+        if policy not in PLAYOUT_POLICIES:
+            raise ValueError(f"unknown playout policy {policy!r} in {spec!r}; "
+                             f"known: {sorted(PLAYOUT_POLICIES)}")
         name = label or f"mcts:{arg or '400'}"
         if budget.endswith("s"):
-            return MCTSPlayer(name, 10**9, float(budget[:-1]), rng, prior or None)
-        return MCTSPlayer(name, int(budget), None, rng, prior or None)
+            return MCTSPlayer(name, 10**9, float(budget[:-1]), rng, prior or None, policy)
+        return MCTSPlayer(name, int(budget), None, rng, prior or None, policy)
     if kind == "gtp":
         return GTPPlayer(label or arg.split()[0].split("/")[-1], arg)
     raise ValueError(f"unknown player spec {spec!r}")

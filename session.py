@@ -12,19 +12,24 @@ from strategies import STRATEGIES
 
 class GameSession:
     def __init__(self, human_color=BLACK, strategy="aggressive", seed=None,
-                 mcts_playouts=0, mcts_guided=True):
+                 mcts_playouts=0, mcts_guided=True, mcts_policy="random"):
         """mcts_playouts=0 -> the greedy agent. Above 0 -> MCTS with that many
-        playouts per move, guided by `strategy` unless mcts_guided=False."""
+        playouts per move, guided by `strategy` unless mcts_guided=False,
+        with "random" or "heavy" practice games (mcts_policy)."""
         if human_color not in (BLACK, WHITE):
             raise ValueError(f"human_color must be {BLACK!r} or {WHITE!r}")
         if strategy not in STRATEGIES:
             raise ValueError(f"unknown strategy {strategy!r}; known: {sorted(STRATEGIES)}")
+        from playout import PLAYOUT_POLICIES
+        if mcts_policy not in PLAYOUT_POLICIES:
+            raise ValueError(f"unknown MCTS policy {mcts_policy!r}; known: {sorted(PLAYOUT_POLICIES)}")
         self.game = GoGame()
         self.human = human_color
         self.agent = other_color(human_color)
         self.strategy = strategy
         self.mcts_playouts = mcts_playouts
         self.mcts_guided = mcts_guided
+        self.mcts_policy = mcts_policy
         self.rng = random.Random(seed)
         self.last_decision = None     # the agent's most recent Decision
         self.message = ""
@@ -60,7 +65,7 @@ class GameSession:
             from mcts import mcts_decide
             prior = self.strategy if self.mcts_guided else None
             decision = mcts_decide(self.game, self.agent, self.mcts_playouts,
-                                   rng=self.rng, prior=prior)
+                                   rng=self.rng, prior=prior, policy=self.mcts_policy)
         else:
             decision = decide(self.game, self.agent, self.strategy, self.rng)
         play(self.game, decision.move)

@@ -6,6 +6,7 @@
 #   python3 play.py --strategy aggressive --seed 1
 #   python3 play.py --mcts 400      # play the MCTS agent (guided by --strategy)
 #   python3 play.py --mcts 400 --pure   # pure MCTS, no reward function
+#   python3 play.py --mcts 200 --strategy tactical --policy heavy
 #
 # Commands: "row col" (e.g. 4 4), pass, hint, quit
 # =========================================================
@@ -78,10 +79,13 @@ def main():
     parser.add_argument("--mcts", type=int, default=0, metavar="N",
                         help="use the MCTS agent with N playouts per move (0 = greedy agent)")
     parser.add_argument("--pure", action="store_true", help="with --mcts: don't use the reward function")
+    parser.add_argument("--policy", choices=["random", "heavy"], default="random",
+                        help="with --mcts: how practice games are played")
     args = parser.parse_args()
 
-    session = GameSession(args.color, args.strategy, args.seed, args.mcts, not args.pure)
-    kind = f"MCTS {args.mcts} playouts" + (" (pure)" if args.pure else "") if args.mcts else "greedy"
+    session = GameSession(args.color, args.strategy, args.seed, args.mcts, not args.pure, args.policy)
+    kind = (f"MCTS {args.mcts} playouts" + (" (pure)" if args.pure else "")
+            + (f", {args.policy} playouts" if args.policy != "random" else "")) if args.mcts else "greedy"
     print(f" You are {NAMES[session.human]}. Agent: {kind}, strategy {session.strategy}.")
     print(" Enter 'row col' (e.g. 4 4), 'pass', 'hint', or 'quit'.")
 

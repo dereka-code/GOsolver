@@ -4,6 +4,7 @@
 #   python3 server.py            # then open http://localhost:8000
 #   python3 server.py --port 8080
 #   python3 server.py --mcts 400     # play the MCTS agent instead of greedy
+#   python3 server.py --mcts 200 --policy heavy
 #
 # Standard library only. One game at a time, kept in memory.
 #
@@ -26,6 +27,7 @@ from strategies import STRATEGIES
 INDEX = Path(__file__).parent / "web" / "index.html"
 
 MCTS_PLAYOUTS = 0          # set by --mcts; 0 = greedy agent
+MCTS_POLICY = "random"     # set by --policy: MCTS practice games, "random" or "heavy"
 session = GameSession()
 lock = threading.Lock()
 
@@ -63,7 +65,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/new":
                 try:
                     session = GameSession(data.get("color", "B"), data.get("strategy", "aggressive"),
-                                          mcts_playouts=MCTS_PLAYOUTS)
+                                          mcts_playouts=MCTS_PLAYOUTS, mcts_policy=MCTS_POLICY)
                 except ValueError as err:
                     return self.send_json(400, {"error": str(err)})
             elif self.path == "/api/move":
@@ -99,11 +101,13 @@ def main():
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--mcts", type=int, default=0, metavar="N",
                         help="use the MCTS agent with N playouts per move (0 = greedy)")
+    parser.add_argument("--policy", choices=["random", "heavy"], default="random",
+                        help="with --mcts: how practice games are played")
     args = parser.parse_args()
 
-    global MCTS_PLAYOUTS, session
-    MCTS_PLAYOUTS = args.mcts
-    session = GameSession(mcts_playouts=MCTS_PLAYOUTS)
+    global MCTS_PLAYOUTS, MCTS_POLICY, session
+    MCTS_PLAYOUTS, MCTS_POLICY = args.mcts, args.policy
+    session = GameSession(mcts_playouts=MCTS_PLAYOUTS, mcts_policy=MCTS_POLICY)
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print(f"Go server running: open http://localhost:{args.port}  (Ctrl+C to stop)")
