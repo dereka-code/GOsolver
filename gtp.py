@@ -142,7 +142,7 @@ def make_move_fn(agent, strategy, playouts, time_limit, rng):
 
 
 def serve(choose, name="go-solver", inp=sys.stdin, out=sys.stdout):
-    game = GoGame(superko=True)
+    game = GoGame(superko=False)
     komi = game.komi
 
     def reply(ok, text=""):
@@ -172,10 +172,10 @@ def serve(choose, name="go-solver", inp=sys.stdin, out=sys.stdout):
             elif cmd == "list_commands":
                 reply(True, "\n".join(commands))
             elif cmd == "boardsize":
-                game = GoGame(size=int(args[0]), komi=komi, superko=True)
+                game = GoGame(size=int(args[0]), komi=komi, superko=False)
                 reply(True)
             elif cmd == "clear_board":
-                game = GoGame(size=game.size, komi=komi, superko=True)
+                game = GoGame(size=game.size, komi=komi, superko=False)
                 reply(True)
             elif cmd == "komi":
                 komi = game.komi = float(args[0])

@@ -1,0 +1,31 @@
+time,black,white,winner,margin,moves,reason
+2026-12-09T10:05:35,greedy:aggressive,mcts:200:aggressive,W,2.5,88,two passes
+2026-12-09T10:06:21,mcts:200:aggressive,greedy:aggressive,W,38.5,113,two passes
+2026-12-09T10:06:52,greedy:aggressive,mcts:200:aggressive,W,26.5,90,two passes
+2026-12-09T10:07:36,mcts:200:aggressive,greedy:aggressive,W,23.5,112,two passes
+2026-12-09T10:08:04,greedy:aggressive,mcts:200:aggressive,W,2.5,85,two passes
+2026-12-09T10:08:34,mcts:200:aggressive,greedy:aggressive,B,17.5,97,two passes
+2026-12-09T10:09:01,greedy:aggressive,mcts:200:aggressive,W,22.5,80,two passes
+2026-12-09T10:09:35,mcts:200:aggressive,greedy:aggressive,B,5.5,104,two passes
+2026-12-09T10:10:05,greedy:aggressive,mcts:200:aggressive,W,22.5,85,two passes
+2026-12-09T10:10:46,mcts:200:aggressive,greedy:aggressive,B,11.5,110,two passes
+2026-12-09T10:25:52,greedy:aggressive,gnugo,W,107.5,119,scored by gnugo: W+107.5
+2026-12-09T10:25:53,gnugo,greedy:aggressive,B,97.5,128,scored by gnugo: B+97.5
+2026-12-09T10:25:53,greedy:aggressive,gnugo,W,106.5,121,scored by gnugo: W+106.5
+2026-12-09T10:25:54,gnugo,greedy:aggressive,B,90.5,118,scored by gnugo: B+90.5
+2026-12-09T10:25:54,greedy:aggressive,gnugo,W,94.5,91,scored by gnugo: W+94.5
+2026-12-09T10:25:55,gnugo,greedy:aggressive,B,88.5,132,scored by gnugo: B+88.5
+2026-12-09T10:25:55,greedy:aggressive,gnugo,W,102.5,117,scored by gnugo: W+102.5
+2026-12-09T10:25:56,gnugo,greedy:aggressive,B,80.5,118,scored by gnugo: B+80.5
+2026-12-09T10:25:56,greedy:aggressive,gnugo,W,104.5,117,scored by gnugo: W+104.5
+2026-12-09T10:25:57,gnugo,greedy:aggressive,B,85.5,120,scored by gnugo: B+85.5
+2026-12-09T10:31:57,mcts:200:aggressive,kata,W,88.5,152,scored by kata: W+88.5
+2026-12-09T10:33:24,kata,mcts:200:aggressive,B,73.5,107,scored by kata: B+73.5
+2026-12-09T10:35:12,mcts:200:aggressive,kata,W,88.5,142,scored by kata: W+88.5
+2026-12-09T10:36:04,kata,mcts:200:aggressive,,,78,"rules disagreement, game void (kata played an illegal move (6, 0); ko-rule bug fixed 2026-12-09)"
+2026-12-09T10:37:05,mcts:200:aggressive,kata,,,77,"rules disagreement, game void (kata played an illegal move (8, 1); ko-rule bug fixed 2026-12-09)"
+2026-12-09T10:38:19,kata,mcts:200:aggressive,B,73.5,95,scored by kata: B+73.5
+2026-12-09T10:39:56,mcts:200:aggressive,kata,W,88.5,124,scored by kata: W+88.5
+2026-12-09T10:41:23,kata,mcts:200:aggressive,B,73.5,113,scored by kata: B+73.5
+2026-12-09T10:42:25,mcts:200:aggressive,kata,W,88.5,110,scored by kata: W+88.5
+2026-12-09T10:43:28,kata,mcts:200:aggressive,B,73.5,99,scored by kata: B+73.5

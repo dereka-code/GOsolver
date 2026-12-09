@@ -151,8 +151,9 @@ def make_player(spec, rng):
 def play_game(black, white, max_moves=MAX_GAME_MOVES):
     """Returns a dict: winner, margin, reason, moves, sgf_moves."""
     players = {BLACK: black, WHITE: white}
-    # Positional superko matches what KataGo and friends enforce.
-    game = GoGame(superko=any(p.external for p in players.values()))
+    # Simple ko, like KataGo's "chinese" rules and GNU Go. (Positional
+    # superko here made us reject legal KataGo moves.)
+    game = GoGame()
     for p in players.values():
         p.new_game(game)
 
@@ -170,7 +171,12 @@ def play_game(black, white, max_moves=MAX_GAME_MOVES):
             winner, reason = other_color(color), f"{mover.name} resigned"
             break
         if move != "pass" and not game.is_legal(*move, color):
-            winner, reason = other_color(color), f"{mover.name} played an illegal move {move}"
+            if mover.external:
+                # An outside engine follows its own rules; if ours disagree,
+                # that's a rules mismatch, not a loss for the engine.
+                winner, reason = None, f"rules disagreement, game void: {mover.name} played {move}"
+            else:
+                winner, reason = other_color(color), f"{mover.name} played an illegal move {move}"
             break
         play(game, move)
         try:

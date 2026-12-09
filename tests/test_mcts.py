@@ -117,3 +117,88 @@ def test_random_game_finishes_and_exports_sgf():
     assert result["winner"] in (BLACK, WHITE) and result["moves"] > 0
     sgf = to_sgf(result, "a", "b")
     assert sgf.startswith("(;GM[1]") and "SZ[9]" in sgf
+
+
+# ---------- rules agreement with outside engines ----------
+
+class _ScriptedEngine:
+    """Stands in for an outside engine: plays a fixed list of moves."""
+    external = True
+
+    def __init__(self, name, moves):
+        self.name, self.moves = name, list(moves)
+        self.think_time, self.moves_made = 0.0, 0
+
+    def new_game(self, game):
+        pass
+
+    def observe(self, color, move):
+        pass
+
+    def genmove(self, game, color):
+        return self.moves.pop(0) if self.moves else "pass"
+
+    def final_score(self):
+        return None
+
+
+def test_illegal_move_by_outside_engine_voids_the_game():
+    rng = random.Random(0)
+    engine = _ScriptedEngine("engine", [(4, 4), (4, 4)])      # second (4, 4) is occupied
+    result = play_game(engine, RandomPlayer("random", rng))
+    assert result["winner"] is None and "void" in result["reason"]
+
+
+def test_tournament_games_use_simple_ko_like_katago():
+    # KataGo's "chinese" rules use simple ko, so our side must too.
+    rng = random.Random(0)
+    result = play_game(RandomPlayer("a", rng), RandomPlayer("b", rng))
+    assert result["winner"] in (BLACK, WHITE)
+    from tournament import GoGame as TournamentGame
+    assert TournamentGame().superko is False
+
+
+# ---------- game analysis ----------
+
+def test_analyzer_counts_self_atari_and_wasted_stones(tmp_path):
+    from analyze_games import analyze, read_sgf
+    from collections import defaultdict
+    # Black plays a1 into a corner next to White stones: self-atari, then captured.
+    sgf = tmp_path / "g.sgf"
+    sgf.write_text("(;GM[1]SZ[9]PB[b]PW[w];B[ee];W[ba];B[aa];W[ab])")
+    info, moves = read_sgf(str(sgf))
+    stats = defaultdict(lambda: defaultdict(int))
+    analyze(moves, stats, {BLACK: "b", WHITE: "w"}, None, "g")
+    assert stats["b"]["self-atari"] == 1
+    assert stats["b"]["self-atari punished next turn"] == 1
+    assert stats["b"]["wasted stones"] == 1
+
+
+# ---------- progress report ----------
+
+def test_make_report_builds_charts_and_checkpoint(tmp_path):
+    import pytest
+    pytest.importorskip("matplotlib")
+    import shutil, sys
+    import make_report
+    games = tmp_path / "games"
+    games.mkdir()
+    rng = random.Random(0)
+    results = tmp_path / "results.csv"
+    results.write_text("time,black,white,winner,margin,moves,reason\n")
+    for i in range(2):
+        a, b = RandomPlayer("random", rng), make_player("greedy", rng)
+        black, white = (a, b) if i % 2 == 0 else (b, a)
+        r = play_game(black, white)
+        (games / f"g_{i:03}.sgf").write_text(to_sgf(r, black.name, white.name))
+        with open(results, "a") as f:
+            f.write(f"t,{black.name},{white.name},{'B' if r['winner'] == BLACK else 'W'},1,{r['moves']},x\n")
+    out = tmp_path / "reports"
+    sys.argv = ["make_report.py", "--label", "test", "--date", "2026-01-01", "--results", str(results),
+                "--games", str(games / "*.sgf"), "--out", str(out)]
+    make_report.main()
+    folder = out / "2026-01-01-test"
+    for name in ["win_rates.png", "mistakes_per_100.png", "stone_fate.png", "death_maps.png",
+                 "losses_by_phase.png", "summary.md"]:
+        assert (folder / name).exists(), name
+    assert (out / "progress.png").exists() and len((out / "progress.csv").read_text().splitlines()) == 3

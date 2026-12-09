@@ -117,7 +117,7 @@ exec('\n'.join(code[0:3] + [code[4]]))
 ### GTP and tournaments (`gtp.py`, `tournament.py`)
 - GTP coordinates: letters without "I", rows numbered from the bottom. `to_gtp((4, 4), 9) == "E5"`, `(0, 0) == "A9"`.
 - `GTPClient(command)` runs an engine subprocess. `send()` returns the answer or raises `GTPError`.
-- `serve(choose)` runs our bot as a GTP engine on stdin/stdout. Its game uses positional superko.
+- `serve(choose)` runs our bot as a GTP engine on stdin/stdout. Its game uses simple ko, like KataGo's "chinese" rules and GNU Go.
 - Player specs for `tournament.py`:
   - `random`
   - `greedy[:strategy]`
@@ -127,10 +127,10 @@ exec('\n'.join(code[0:3] + [code[4]]))
   - An optional `label=` prefix names the player.
 - Colors alternate every game.
 - With an outside engine in the game:
-  - Our side uses superko.
+  - Our side uses simple ko. KataGo's "chinese" rules are koSIMPLE. Using superko here made us reject legal KataGo moves and score them as KataGo losses (fixed 2026-12-09).
   - KataGo is sent `kata-set-rules chinese`.
   - The result comes from the engine's `final_score`, which removes dead stones properly.
-  - An illegal move loses the game. A move the engine rejects voids the game.
+  - An illegal move by our bot loses the game. A move by an outside engine that our rules reject voids the game, and so does a move the engine rejects.
 - Output:
   - Per-game lines.
   - A summary with Wilson 95% CI and an Elo difference (win rate capped to 1–99%).
@@ -187,6 +187,36 @@ exec('\n'.join(code[0:3] + [code[4]]))
 - Captures rank above liberty+connection: one stone (100) beats 60. A capture next to an own stone earns both.
 - Corners get only the corner penalty, not the edge penalty too.
 - Eye detection is the engine's single-point heuristic, so `two_eyes` misses bigger multi-point eyes.
+
+## Progress reports (`make_report.py`) and the checkpoint workflow
+
+- Each experiment goes into its own folder, so checkpoints don't mix:
+  `tournament.py ... --csv runs/<label>/results.csv --sgf runs/<label>/games`
+- Then `python3 make_report.py --label <label> --results runs/<label>/results.csv --games "runs/<label>/games/*.sgf"`.
+- It writes PNG charts plus `summary.md` into `reports/<date>-<label>/`, appends rows to `reports/progress.csv`, and redraws `reports/progress.png`.
+- It needs matplotlib: `.venv/bin/pip install -r requirements.txt`.
+- The baseline checkpoint is `reports/2026-12-09-baseline/`. It uses the top-level results.csv and games/; its write-up is in `ANALYSIS.md`.
+- `reports/CLAUDE_CODE_PROMPT.md` is the round-1 improvement plan.
+- Matchups are keyed (our strongest agent, opponent). Ties are broken by name, so colors don't split one matchup into two.
+- The mistake charts use the largest matchup between two of our own agents.
+- Two variants of the same agent get different colors.
+
+## Game analysis (`analyze_games.py`)
+
+`python3 analyze_games.py "games/*.sgf" [--examples]` replays SGFs. `analyze_files(patterns)` returns `(stats, events, games)` for `make_report.py`. It counts, per player:
+- wasted stones (stones later captured)
+- re-entries that died again (moves on points where that color was already captured, captured again)
+- self-atari, and how often it was punished on the next turn
+- center replays and self-atari on the center
+- lone stones (no friend within Manhattan distance 2, 2+ enemies within it) and how many died
+- eye chances missed and eye denials missed, using single-point real eyes only. Strong engines "miss" many eye chances because big territories have no single-point eyes, so read this column only for our bots.
+
+Findings from the 2026-12-09 games:
+- MCTS 200 aggressive vs greedy: MCTS won 8/10 (95% CI 49–94%). White won 7/10.
+- Greedy: 75 self-ataris (58 captured next turn), 45 re-entries that died, and 31 of 31 lone stones captured.
+- MCTS: 32 self-ataris, 33 re-entries, and 28 of 33 lone stones captured. Against KataGo it lost 498 of 547 stones.
+- `games/*_vs_kata_*.sgf` were rebuilt from the KataGo GTP log. Games 4 and 5 are void (the ko-rule bug); their rows in results.csv are marked void.
+- Profile of one guided MCTS move (move 40, 200 playouts, 4.3 s): 75% `get_group_and_liberties`, ~10% `board_key`, ~23% reward priors. The chosen move had only 9 playouts.
 
 ## Next steps
 

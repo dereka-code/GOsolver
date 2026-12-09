@@ -1,0 +1,7 @@
+date,label,agent,opponent,role,games,wins,win_rate,ci_low,ci_high,void,moves,wasted stones per 100,re-entries that died again per 100,self-atari per 100,self-atari punished next turn per 100,self-atari on center per 100,center replays per 100,lone stones per 100,lone stones that died per 100,eye chances missed per 100,eye denials missed per 100,illegal (rules mismatch) per 100
+2026-12-09,baseline,greedy:aggressive,gnugo,subject,10,0,0.000,0.000,0.278,0,,,,,,,,,,,,
+2026-12-09,baseline,gnugo,greedy:aggressive,opponent,10,10,1.000,0.722,1.000,0,,,,,,,,,,,,
+2026-12-09,baseline,mcts:200:aggressive,greedy:aggressive,subject,10,8,0.800,0.490,0.943,0,482,27.59,6.85,6.64,6.02,0.00,0.00,6.85,5.81,7.05,2.07,0.00
+2026-12-09,baseline,greedy:aggressive,mcts:200:aggressive,opponent,10,2,0.200,0.057,0.510,0,482,31.74,9.34,15.56,12.03,0.00,0.00,6.43,6.43,1.04,7.88,0.00
+2026-12-09,baseline,mcts:200:aggressive,kata,subject,8,0,0.000,0.000,0.324,2,547,91.04,29.43,23.77,15.90,0.55,2.19,17.55,15.17,0.00,26.87,0.00
+2026-12-09,baseline,kata,mcts:200:aggressive,opponent,8,8,1.000,0.676,1.000,2,552,9.96,3.62,3.08,2.54,0.00,0.00,1.45,0.72,24.82,0.00,0.00
